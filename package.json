@@ -1,0 +1,15 @@
+{
+  "name": "swedish-grammar",
+  "version": "0.1.0",
+  "description": "Övningar i svensk grammatik – exercises for Swedish grammar, starting with word order (ordföljd).",
+  "main": "main.cjs",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "electron": "^39.8.10"
+  }
+}

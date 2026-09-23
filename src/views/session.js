@@ -1,0 +1,176 @@
+import { el, pick } from '../core/util.js';
+import { sentenceText } from '../core/sentence.js';
+import { renderScheme } from '../core/scheme.js';
+import { itemWeight, loadStats, record } from '../core/stats.js';
+import { EXERCISES, MIXABLE } from '../exercises/index.js';
+
+// Weighted sampling without replacement: weak and unseen items come up more often.
+function sample(pool, n, stats) {
+  const left = [...pool];
+  const out = [];
+  while (out.length < n && left.length) {
+    const weights = left.map((it) => itemWeight(stats, it));
+    let r = Math.random() * weights.reduce((a, b) => a + b, 0);
+    let i = 0;
+    while ((r -= weights[i]) > 0) i++;
+    out.push(left.splice(i, 1)[0]);
+  }
+  return out;
+}
+
+function buildQueue(section, config) {
+  const ex = EXERCISES[config.exerciseId];
+  const source = ex.source === 'transforms' ? section.transforms : section.items;
+  let pool = source.filter((it) => config.topics.includes(it.topic));
+  if (!ex.mixed) pool = pool.filter((it) => ex.supports(it));
+  // Fall back to all topics if the chosen ones have nothing for this exercise type.
+  if (!pool.length) pool = source.filter((it) => ex.mixed || ex.supports(it));
+  const items = sample(pool, config.length, loadStats());
+  return items.map((item) => ({ item, ex: ex.mixed ? pick(MIXABLE.filter((m) => m.supports(item))) : ex }));
+}
+
+export function renderSession(root, section, config, nav) {
+  const queue = buildQueue(section, config);
+  const total = queue.length;
+  const retried = new Set();
+  let done = 0;
+  let right = 0;
+  const missed = [];
+  let current = null;
+  let instance = null;
+  let answered = false;
+
+  const progressFill = el('div', { class: 'progress-fill' });
+  const counter = el('span', { class: 'counter' });
+  const exTitle = el('span', { class: 'session-ex' });
+  const stage = el('div', { class: 'stage' });
+  const feedback = el('div', { class: 'feedback', hidden: true });
+  const checkBtn = el('button', { class: 'primary', text: 'Kontrollera', onclick: () => check() });
+  const nextBtn = el('button', { class: 'primary', text: 'Nästa →', hidden: true, onclick: () => next() });
+
+  const topicTitle = (id) => section.topics.find((t) => t.id === id);
+
+  const view = el(
+    'div',
+    { class: 'page session' },
+    el(
+      'div',
+      { class: 'session-bar' },
+      el('button', { class: 'link-btn', text: '← Avsluta', onclick: () => nav.section(section.id) }),
+      exTitle,
+      counter,
+    ),
+    el('div', { class: 'progress' }, progressFill),
+    el('section', { class: 'card stage-card' }, stage, feedback, el('div', { class: 'actions' }, el('span', { class: 'kbd-hint muted', text: 'Enter ↵' }), checkBtn, nextBtn)),
+  );
+  root.append(view);
+
+  const ctx = {
+    setReady: (ready) => (checkBtn.disabled = !ready),
+    submit: (result) => finish(result),
+  };
+
+  function next() {
+    instance?.destroy?.();
+    if (!queue.length) return summary();
+    current = queue.shift();
+    answered = false;
+    feedback.hidden = true;
+    nextBtn.hidden = true;
+    const t = topicTitle(current.item.topic);
+    exTitle.replaceChildren(el('strong', { text: current.ex.title }), el('span', { class: 'muted', text: ` · ${t.title}` }));
+    counter.textContent = `${Math.min(done + 1, total)} / ${total}`;
+    progressFill.style.width = `${(100 * done) / total}%`;
+    checkBtn.disabled = true;
+    instance = current.ex.create(current.item, ctx);
+    checkBtn.hidden = !instance.check;
+    stage.replaceChildren(instance.root);
+  }
+
+  function check() {
+    if (answered || !instance.check) return;
+    const result = instance.check();
+    if (result) finish(result);
+  }
+
+  function finish(result) {
+    answered = true;
+    const { item } = current;
+    const isRetry = retried.has(item.id);
+    record(item, result.correct);
+    if (!isRetry) {
+      done++;
+      if (result.correct) right++;
+      else missed.push(item);
+    }
+    // A missed sentence comes back once at the end of the session, in "build" form.
+    if (!result.correct && !isRetry) {
+      retried.add(item.id);
+      queue.push({ item, ex: current.ex.source === 'transforms' ? current.ex : EXERCISES.bygg });
+    }
+    progressFill.style.width = `${(100 * done) / total}%`;
+
+    const t = topicTitle(item.topic);
+    feedback.className = `feedback ${result.correct ? 'right' : 'wrong'}`;
+    const parts = [
+      el('div', { class: 'fb-head' }, el('span', { class: 'fb-icon', text: result.correct ? '✓' : '✗' }), el('strong', { text: result.correct ? pick(['Rätt!', 'Snyggt!', 'Precis!', 'Bra jobbat!']) : 'Inte riktigt' })),
+      result.note && el('p', { class: 'fb-note', text: result.note }),
+      !result.correct && result.userText && el('p', { class: 'fb-user' }, el('span', { class: 'muted', text: 'Ditt svar: ' }), el('s', { text: result.userText })),
+      el('p', { class: 'fb-correct' }, el('span', { class: 'muted', text: 'Rätt: ' }), el('strong', { text: sentenceText(item) }), el('span', { class: 'muted', text: `  ${item.en}` })),
+      result.whys?.length ? el('ul', { class: 'fb-why' }, result.whys.map((w) => el('li', { text: w }))) : el('p', { class: 'fb-tip', text: `💡 ${t.tip}` }),
+      renderScheme(item, { highlight: result.highlight }),
+    ];
+    feedback.replaceChildren(...parts.filter(Boolean));
+    feedback.hidden = false;
+    checkBtn.hidden = true;
+    nextBtn.hidden = false;
+    nextBtn.focus();
+  }
+
+  function summary() {
+    instance = null;
+    progressFill.style.width = '100%';
+    counter.textContent = `${total} / ${total}`;
+    const pct = total ? Math.round((100 * right) / total) : 0;
+    const byTopic = {};
+    for (const it of missed) byTopic[it.topic] = (byTopic[it.topic] ?? 0) + 1;
+    view.querySelector('.stage-card').replaceChildren(
+      el(
+        'div',
+        { class: 'summary' },
+        el('div', { class: 'score' }, el('span', { class: 'score-num', text: `${right}/${total}` }), el('span', { class: 'muted', text: `${pct}% rätt på första försöket` })),
+        missed.length
+          ? el(
+              'div',
+              {},
+              el('h3', { text: 'Att öva mer på' }),
+              el('ul', { class: 'missed' }, Object.entries(byTopic).map(([id, n]) => el('li', {}, el('strong', { text: topicTitle(id).title }), ` – ${n} fel · `, el('span', { class: 'muted', text: topicTitle(id).tip })))),
+              el('h3', { text: 'Meningar du missade' }),
+              el('ul', { class: 'missed' }, missed.map((it) => el('li', {}, el('strong', { text: sentenceText(it) }), el('span', { class: 'muted', text: ` ${it.en}` })))),
+            )
+          : el('p', { class: 'lead', text: 'Felfritt – starkt jobbat! 🎉' }),
+        el(
+          'div',
+          { class: 'actions' },
+          el('button', { class: 'secondary', text: 'Tillbaka', onclick: () => nav.section(section.id) }),
+          el('button', { class: 'primary', text: 'En runda till', onclick: () => nav.session(section, config) }),
+        ),
+      ),
+    );
+  }
+
+  function onKey(e) {
+    if (e.key !== 'Enter' || e.repeat) return;
+    if (!instance) return;
+    e.preventDefault();
+    if (answered) next();
+    else check();
+  }
+  document.addEventListener('keydown', onKey);
+  next();
+
+  return () => {
+    instance?.destroy?.();
+    document.removeEventListener('keydown', onKey);
+  };
+}
