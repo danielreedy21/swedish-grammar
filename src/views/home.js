@@ -1,14 +1,13 @@
 import { el } from '../core/util.js';
-import { parseItem } from '../core/sentence.js';
-import { renderScheme } from '../core/scheme.js';
 import { loadStats, resetStats, topicAccuracy } from '../core/stats.js';
 import { EXERCISES } from '../exercises/index.js';
 
-const prefs = { topics: null, length: 10 };
+// Topic selection and session length are remembered per section while the app is open.
+const prefsBySection = {};
 
 export function renderSectionHome(root, section, nav) {
   const stats = loadStats();
-  prefs.topics ??= new Set(section.topics.map((t) => t.id));
+  const prefs = (prefsBySection[section.id] ??= { topics: new Set(section.topics.map((t) => t.id)), length: 10 });
   let theoryTopic = section.topics[0].id;
 
   // ---- Theory ----
@@ -22,7 +21,7 @@ export function renderSectionHome(root, section, nav) {
     theoryBody.replaceChildren(
       el('h3', {}, t.title, el('span', { class: 'muted', text: ` – ${t.en}` })),
       el('div', { class: 'theory-text', html: t.theory }),
-      el('div', { class: 'theory-examples' }, t.examples.map((ex, i) => renderScheme(parseItem(ex, t.id, `ex-${i}`)))),
+      el('div', { class: 'theory-examples' }, (t.examples ?? []).map((ex) => section.renderExample(ex, t))),
     );
   }
   renderTheory();
@@ -57,7 +56,7 @@ export function renderSectionHome(root, section, nav) {
   const lengthSel = el(
     'select',
     { class: 'length-select', onchange: (e) => (prefs.length = Number(e.target.value)) },
-    [5, 10, 15, 20].map((n) => el('option', { value: n, selected: n === prefs.length, text: `${n} meningar` })),
+    [5, 10, 15, 20].map((n) => el('option', { value: n, selected: n === prefs.length, text: `${n} uppgifter` })),
   );
 
   const cards = section.exercises.map((id) => {
@@ -84,7 +83,7 @@ export function renderSectionHome(root, section, nav) {
         el('div', { class: 'row' }, el('label', { class: 'muted', text: 'Längd:' }), lengthSel),
         el('div', { class: 'ex-grid' }, cards),
       ),
-      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h3', { text: 'Teori' }), el('span', { class: 'muted', text: 'Regler och satsschema' })), theoryTabs, theoryBody),
+      el('section', { class: 'card' }, el('div', { class: 'card-head' }, el('h3', { text: 'Teori' }), el('span', { class: 'muted', text: 'Regler och exempel' })), theoryTabs, theoryBody),
       el(
         'footer',
         { class: 'page-foot' },

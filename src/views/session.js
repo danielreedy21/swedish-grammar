@@ -1,8 +1,6 @@
 import { el, pick } from '../core/util.js';
-import { sentenceText } from '../core/sentence.js';
-import { renderScheme } from '../core/scheme.js';
 import { itemWeight, loadStats, record } from '../core/stats.js';
-import { EXERCISES, MIXABLE } from '../exercises/index.js';
+import { EXERCISES } from '../exercises/index.js';
 
 // Weighted sampling without replacement: weak and unseen items come up more often.
 function sample(pool, n, stats) {
@@ -26,7 +24,9 @@ function buildQueue(section, config) {
   // Fall back to all topics if the chosen ones have nothing for this exercise type.
   if (!pool.length) pool = source.filter((it) => ex.mixed || ex.supports(it));
   const items = sample(pool, config.length, loadStats());
-  return items.map((item) => ({ item, ex: ex.mixed ? pick(MIXABLE.filter((m) => m.supports(item))) : ex }));
+  // "Blandat" picks, per item, among the section's own item-based exercises.
+  const mixable = section.exercises.map((id) => EXERCISES[id]).filter((e) => !e.mixed && !e.source);
+  return items.map((item) => ({ item, ex: ex.mixed ? pick(mixable.filter((m) => m.supports(item))) : ex }));
 }
 
 export function renderSession(root, section, config, nav) {
@@ -103,10 +103,10 @@ export function renderSession(root, section, config, nav) {
       if (result.correct) right++;
       else missed.push(item);
     }
-    // A missed sentence comes back once at the end of the session, in "build" form.
+    // A missed item comes back once at the end of the session, in the section's production exercise.
     if (!result.correct && !isRetry) {
       retried.add(item.id);
-      queue.push({ item, ex: current.ex.source === 'transforms' ? current.ex : EXERCISES.bygg });
+      queue.push({ item, ex: EXERCISES[section.retryExercise(item, current.ex)] });
     }
     progressFill.style.width = `${(100 * done) / total}%`;
 
@@ -116,9 +116,9 @@ export function renderSession(root, section, config, nav) {
       el('div', { class: 'fb-head' }, el('span', { class: 'fb-icon', text: result.correct ? '✓' : '✗' }), el('strong', { text: result.correct ? pick(['Rätt!', 'Snyggt!', 'Precis!', 'Bra jobbat!']) : 'Inte riktigt' })),
       result.note && el('p', { class: 'fb-note', text: result.note }),
       !result.correct && result.userText && el('p', { class: 'fb-user' }, el('span', { class: 'muted', text: 'Ditt svar: ' }), el('s', { text: result.userText })),
-      el('p', { class: 'fb-correct' }, el('span', { class: 'muted', text: 'Rätt: ' }), el('strong', { text: sentenceText(item) }), el('span', { class: 'muted', text: `  ${item.en}` })),
+      el('p', { class: 'fb-correct' }, el('span', { class: 'muted', text: 'Rätt: ' }), el('strong', { text: section.answerText(item) }), el('span', { class: 'muted', text: `  ${item.en}` })),
       result.whys?.length ? el('ul', { class: 'fb-why' }, result.whys.map((w) => el('li', { text: w }))) : el('p', { class: 'fb-tip', text: `💡 ${t.tip}` }),
-      renderScheme(item, { highlight: result.highlight }),
+      section.renderDetails(item, result),
     ];
     feedback.replaceChildren(...parts.filter(Boolean));
     feedback.hidden = false;
@@ -145,8 +145,8 @@ export function renderSession(root, section, config, nav) {
               {},
               el('h3', { text: 'Att öva mer på' }),
               el('ul', { class: 'missed' }, Object.entries(byTopic).map(([id, n]) => el('li', {}, el('strong', { text: topicTitle(id).title }), ` – ${n} fel · `, el('span', { class: 'muted', text: topicTitle(id).tip })))),
-              el('h3', { text: 'Meningar du missade' }),
-              el('ul', { class: 'missed' }, missed.map((it) => el('li', {}, el('strong', { text: sentenceText(it) }), el('span', { class: 'muted', text: ` ${it.en}` })))),
+              el('h3', { text: 'Det du missade' }),
+              el('ul', { class: 'missed' }, missed.map((it) => el('li', {}, el('strong', { text: section.answerText(it) }), el('span', { class: 'muted', text: ` ${it.en}` })))),
             )
           : el('p', { class: 'lead', text: 'Felfritt – starkt jobbat! 🎉' }),
         el(

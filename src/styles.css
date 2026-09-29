@@ -317,3 +317,47 @@ button.tile:hover:not(:disabled) { border-color: var(--accent); transform: trans
   body { grid-template-columns: 200px 1fr; }
   .page { padding: 28px 20px 48px; }
 }
+
+/* ---------- Substantiv ---------- */
+.prompt.center { text-align: center; }
+.noun-word { font-size: 34px; font-weight: 700; margin: 4px 0; }
+.g-en { color: var(--accent); }
+.g-ett { color: #b0558a; }
+@media (prefers-color-scheme: dark) { .g-ett { color: #e38cc0; } }
+
+.paradigm { border-collapse: separate; border-spacing: 3px; width: 100%; margin-top: 12px; }
+.paradigm th { font-size: 11px; font-weight: 600; color: var(--ink-2); text-align: left; padding: 2px 8px; }
+.paradigm td { background: var(--panel-2); border-radius: 7px; padding: 8px 10px; font-size: 16px; font-weight: 500; white-space: nowrap; }
+.paradigm td.hl { outline: 2px solid var(--accent); }
+.feedback .paradigm td { background: rgba(127, 127, 127, 0.1); }
+.theory-examples .paradigm { margin-bottom: 8px; }
+
+.paradigm.grid td { padding: 6px; vertical-align: middle; height: 52px; }
+.paradigm.grid td.right { background: var(--good-soft); outline: 2px solid var(--good); }
+.paradigm.grid td.wrong { background: var(--bad-soft); outline: 2px solid var(--bad); }
+.paradigm.grid .given { padding: 0 6px; }
+.grid-input {
+  width: 100%; font: inherit; font-size: 17px; color: inherit; background: var(--panel);
+  border: 1px solid var(--line); border-radius: 7px; padding: 7px 9px; outline: none;
+}
+.grid-input:focus { border-color: var(--accent); }
+.grid-input:disabled { background: transparent; border-color: transparent; }
+.art-pick { display: flex; align-items: center; gap: 4px; }
+.art-btn { border: 1px solid var(--line); background: var(--panel); border-radius: 7px; padding: 6px 9px; font-weight: 600; }
+.art-btn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.art-word { margin-left: 4px; font-size: 17px; }
+
+.cloze { font-size: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.cloze-input {
+  font: inherit; color: inherit; width: 11em; background: var(--panel);
+  border: none; border-bottom: 2px solid var(--accent); padding: 2px 6px; outline: none;
+}
+.cloze-input.right { border-bottom-color: var(--good); background: var(--good-soft); }
+.cloze-input.wrong { border-bottom-color: var(--bad); background: var(--bad-soft); }
+
+.char-bar { display: flex; gap: 6px; margin-top: 12px; }
+.char-btn {
+  width: 34px; height: 30px; border: 1px solid var(--line); border-bottom-width: 2px;
+  background: var(--panel); border-radius: 7px; font-size: 16px;
+}
+.char-btn:hover { border-color: var(--accent); }

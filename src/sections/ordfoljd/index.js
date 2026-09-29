@@ -1,4 +1,5 @@
-import { parseItem } from '../../core/sentence.js';
+import { parseItem, sentenceText } from '../../core/sentence.js';
+import { renderScheme } from '../../core/scheme.js';
 import { TOPICS } from './topics.js';
 import { ITEMS, TRANSFORMS } from './items.js';
 
@@ -18,4 +19,10 @@ export default {
   items,
   transforms,
   exercises: ['bygg', 'ratt-fel', 'valj', 'placera', 'omvandla', 'schema', 'skriv', 'blandat'],
+
+  // Section hooks used by the generic home and session views.
+  answerText: (item) => sentenceText(item),
+  renderDetails: (item, result) => renderScheme(item, { highlight: result.highlight }),
+  retryExercise: (item, ex) => (ex.source === 'transforms' ? 'omvandla' : 'bygg'),
+  renderExample: (ex, topic) => renderScheme(parseItem(ex, topic.id, 'example')),
 };

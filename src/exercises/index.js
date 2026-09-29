@@ -5,18 +5,19 @@ import placera from './placera.js';
 import omvandla from './omvandla.js';
 import schema from './schema.js';
 import skriv from './skriv.js';
-
-// Sentence-based exercises that "Blandat" can pick from for each item.
-const MIXABLE = [bygg, rattFel, valj, placera, schema, skriv];
+import enEtt from './substantiv/en-ett.js';
+import bojning from './substantiv/bojning.js';
+import valjForm from './substantiv/valj-form.js';
+import lucktext from './substantiv/lucktext.js';
+import grupp from './substantiv/grupp.js';
 
 const blandat = {
   id: 'blandat',
   title: 'Blandat',
   en: 'Mixed',
-  desc: 'A different exercise type for every sentence – the best way to review.',
+  desc: 'A different exercise type for every item – the best way to review.',
   mixed: true,
   supports: () => true,
 };
 
-export const EXERCISES = Object.fromEntries([bygg, rattFel, valj, placera, omvandla, schema, skriv, blandat].map((e) => [e.id, e]));
-export { MIXABLE };
+export const EXERCISES = Object.fromEntries([bygg, rattFel, valj, placera, omvandla, schema, skriv, enEtt, bojning, valjForm, lucktext, grupp, blandat].map((e) => [e.id, e]));

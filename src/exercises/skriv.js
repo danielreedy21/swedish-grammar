@@ -1,6 +1,7 @@
 import { el, shuffleChanged } from '../core/util.js';
 import { diagnose, itemTokens } from '../core/sentence.js';
 import { startHint } from './bygg.js';
+import { charBar } from './shared.js';
 
 // Free production: type the whole sentence. The shuffled words are shown as support, so the
 // exercise tests order rather than vocabulary.
@@ -35,6 +36,7 @@ export default {
       ),
       el('div', { class: 'word-hints' }, words.map((w) => el('span', { class: 'hint-chip', text: w }))),
       input,
+      charBar(),
     );
     return {
       root,

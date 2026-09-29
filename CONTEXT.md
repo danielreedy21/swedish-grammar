@@ -6,8 +6,9 @@ Handover notes for anyone (person or agent) continuing work on this app. Read th
 ## 1. Purpose
 
 A desktop app (Electron) for **practising Swedish grammar through exercises**. It was built for one learner
-whose immediate problem is **word order (ordföljd)**, so that is the first and only finished section. Other
-sections (Substantiv, Adjektiv, Verb, Pronomen, Prepositioner) are placeholders marked "Kommer snart".
+whose immediate problem was **word order (ordföljd)**, so that was the first section. **Substantiv** (nouns:
+gender, definite forms, plural groups) is the second finished section. Adjektiv, Verb, Pronomen and
+Prepositioner are placeholders marked "Kommer snart" (§11 has the exercise ideas agreed for them).
 
 Design goals, in priority order:
 
@@ -77,12 +78,15 @@ src/
   app.js                    Router: nav.section(id), nav.session(section, config); renders sidebar
   styles.css                All styling; CSS variables; automatic dark mode via prefers-color-scheme
   core/
-    sentence.js             ★ The sentence model: satsschema parsing, sentence building, error generation, diagnose()
+    sentence.js             ★ Ordföljd model: satsschema parsing, sentence building, error generation, diagnose()
     scheme.js               Renders read-only satsschema tables (feedback + theory)
+    nouns.js                ★ Substantiv model: N() helper, plural groups, rule texts, wrong forms, explain()
+    paradigm.js             Renders noun paradigm tables (en bil – bilen – bilar – bilarna)
     stats.js                localStorage progress: per item and per topic; item weighting for sampling
     util.js                 el() DOM helper, shuffle, shuffleChanged, pick
   exercises/
-    index.js                Registry (EXERCISES map) + MIXABLE list used by "Blandat"
+    index.js                Registry (EXERCISES map, ids must be unique across sections) + "blandat"
+    shared.js               charBar() (å ä ö é buttons), textInput(), nounHeading()
     tiles.js                Reusable click-to-build tile component
     bygg.js                 Bygg meningen: build from tiles (also exports buildWithTiles, startHint)
     ratt-fel.js             Rätt eller fel?: grammaticality judgement
@@ -91,6 +95,12 @@ src/
     omvandla.js             Omvandla: transformation tasks (uses section.transforms, not items)
     schema.js               Satsschema: sort a sentence's tokens into grid cells
     skriv.js                Skriv meningen: free typing, with shuffled words as support
+    substantiv/
+      en-ett.js             Sortera en/ett: fast gender recall (keys E/T)
+      bojning.js            Böj ordet: type the missing forms in a paradigm grid
+      valj-form.js          Välj rätt form: multiple choice among generated overgeneralisations
+      lucktext.js           Lucktext: type the form in a template sentence, cued by English
+      grupp.js              Vilken pluralgrupp?: pick group 1–5 (plural topic only)
   views/
     home.js                 Section page: topic chips (with accuracy), length, exercise cards, theory tabs
     session.js              Practice session: queue, check/next flow, feedback, retry-once, summary
@@ -100,7 +110,12 @@ src/
       index.js              Assembles the section: parses items/transforms, lists its exercise ids
       topics.js             8 topics: id, title, en, tip (one-liner), theory (HTML), examples (clause specs)
       items.js              ITEMS (sentences grouped by topic) and TRANSFORMS
-tests/sentence.test.js      Data integrity + sentence/error-generation tests
+    substantiv/
+      index.js              Builds one item per (topic, noun), declares exercises and hooks
+      topics.js             5 topics with theory; examples are lists of nouns shown as paradigm tables
+      nouns.js              NOUNS: 147 nouns grouped by plural group, irregulars, compounds
+tests/sentence.test.js      Ordföljd: data integrity + sentence/error-generation tests
+tests/nouns.test.js         Substantiv: groups, rules, wrong forms; prints every noun for proofreading
 ```
 
 ## 4. The core idea: every sentence is a satsschema
@@ -195,31 +210,72 @@ Each exercise module default-exports:
 ```
 
 The session ([views/session.js](src/views/session.js)) owns the Kontrollera/Nästa button, Enter-key handling,
-recording stats, feedback rendering (correct sentence, `whys` or the topic `tip`, and the scheme) and the
-summary. A missed item is re-queued **once** at the end as `bygg` (or `omvandla` for transforms). Only the
-first attempt counts toward the score.
+recording stats, feedback rendering (the section's `answerText`, `whys` or the topic `tip`, and the section's
+`renderDetails`) and the summary. A missed item is re-queued **once** at the end, in the exercise the section's
+`retryExercise` hook names (Ordföljd: `bygg`/`omvandla`, Substantiv: `bojning`). Only the first attempt counts
+toward the score.
 
-Register new exercises in [exercises/index.js](src/exercises/index.js) (and in `MIXABLE` if Blandat should use
-it), then add the id to the section's `exercises` array.
+Register new exercises in [exercises/index.js](src/exercises/index.js), then add the id to the section's
+`exercises` array. "Blandat" automatically mixes all of the section's exercises except itself and those with a
+`source` (transforms).
 
 ## 6. Sections and topics
 
-A section object (see [sections/ordfoljd/index.js](src/sections/ordfoljd/index.js)):
+A section object (see [sections/ordfoljd/index.js](src/sections/ordfoljd/index.js) and
+[sections/substantiv/index.js](src/sections/substantiv/index.js)):
 
 ```js
-{ id, title, en, ready: true, intro, topics, items, transforms, exercises: ['bygg', …] }
+{
+  id, title, en, ready: true, intro, topics, items, transforms, exercises: ['bygg', …],
+  // hooks used by the generic views:
+  answerText(item) -> string            // "Rätt: …" line and the summary's missed list
+  renderDetails(item, result) -> Node   // satsschema / paradigm table under the feedback
+  retryExercise(item, ex) -> id         // exercise used when a missed item comes back
+  renderExample(example, topic) -> Node // theory-tab examples
+}
 ```
 
-`views/home.js` and `views/session.js` are generic and work for any section in this shape. Topics need
-`id, title, en, tip, theory (HTML string), examples (clause specs rendered as schemes)`. Item ids are
-generated (`ord-<topic>-<n>`, `ord-tr-<n>`) from **position in the list**. Stats are keyed by id, so inserting
-items mid-list shifts stats onto other sentences. Append new items at the end of a topic list, or switch to
-explicit ids.
+`views/home.js` and `views/session.js` know nothing about word order or nouns; everything section-specific
+goes through these hooks. Items need `id`, `topic` and `en`; everything else is up to the section and its
+exercises. Topic ids are used as stats keys, so keep them **unique across sections**. Topics need
+`id, title, en, tip, theory (HTML string), examples`.
 
-**The satsschema model is specific to word order.** Future sections (noun declension, adjective agreement,
-verb tenses) will probably need a **different item model** and their own exercises (e.g. fill in the form,
-choose en/ett). Keep `core/sentence.js` for word order and add new core modules as needed. The shell, session
-flow, stats and `ctx`/result contract can be reused as they are.
+Item ids: Ordföljd generates `ord-<topic>-<n>` from **position in the list**, so inserting items mid-list
+shifts stats onto other sentences. Append at the end of a topic list. Substantiv uses
+`sub-<topic>-<singular>`, so order doesn't matter there, but singulars must be unique.
+
+Each section has its **own item model**: the satsschema in `core/sentence.js` is word-order-only, the noun
+paradigm in `core/nouns.js` is noun-only. New sections (Adjektiv, Verb …) should add their own core module
+and exercises the same way; the shell, session flow, stats and `ctx`/result contract are shared.
+
+## 6b. The Substantiv model (`core/nouns.js`)
+
+Each noun is written once: `N('en', 'bil bilen bilar bilarna', 'car')`, with optional English plural
+(`'foot/feet'`) and extras `{ head, irr, note }`:
+- `head`: last part of a compound (*sjukhus* → `hus`); the gender rule then says "sista delen bestämmer".
+- `irr: true`: irregular plural (umlaut etc.). Irregular nouns go to the Oregelbundna topic and are left out
+  of the Plural topic and the group exercise.
+- `note`: extra feedback line (e.g. *ett barn* as an exception to "people are en-words").
+- `/` inside a form lists accepted alternatives (`knäet/knät`, `brodern/brorn`); the first is canonical.
+
+Items are **one per (topic, noun)**, so gender and plural of the same word are tracked separately. The topic
+decides the asked forms: genus → `art` (en/ett + word), bestamd → `def`, plural → `pl`, bestamdpl → `defPl`,
+oregelbundna → `pl` + `defPl`. `bojning.js` has its own `ASKED` table (it also asks dependent forms and hides
+forms that would give the answer away).
+
+Derived from the forms:
+- `pluralGroup()`: 5 if plural = singular; 4 if +n; 3 if +r; then by ending -or → 1, -ar → 2, -er → 3;
+  otherwise irregular. Order matters (*sko → skor* must be 3, not 1).
+- `genderRule()`, `groupRule()`, `defRule()`, `defPlRule()`: Swedish explanations with the noun itself as the
+  example, including exceptions ("de flesta ord på -a är en-ord … men ett öga är ett undantag") and spelling
+  notes (double consonant, dropped -e-, -um).
+- `wrongForms(noun, form)`: overgeneralisations (every plural pattern applied to the singular, wrong
+  definite endings, wrong definite plural endings), each with a description of what the learner did.
+  Filtered: never correct, no doubled vowels (*skoor*), and **never a real form of another noun** (*bror* as a
+  plural of *bro*). Forms of the *same* noun are allowed (*husen* for "the house"). That needs
+  `registerLexicon(NOUNS)`, which the section index calls.
+- `explain(noun, form, answer)`: "«husen» är bestämd form plural – här söks bestämd form singular", or
+  "«bokar» = plural på -ar (grupp 2)", followed by the rule.
 
 ## 7. Persistence
 
@@ -252,8 +308,24 @@ confirm). There's no export/sync.
 - **Swedish correctness is the top priority.** Every sentence in `items.js` was proofread (run
   `node tests/sentence.test.js` to list them all). When adding sentences, check the printed output, and add
   `alt` for genuinely correct alternative orders (e.g. swapped end adverbials).
+- **Check the generated errors, not just the sentences.** A "wrong" variant that is actually acceptable
+  Swedish teaches the learner something false. Things to avoid or cover with `alt`:
+  - `bara`, `kanske`, `nästan`, `just` as `a` in subject-first main clauses (they may precede the verb:
+    *Han kanske kommer* is fine)
+  - adverbs that can also end the clause (`också`, `verkligen`). Add the end position as `alt`
+  - `det`/`den` as shifted `o` (*Jag förstår inte det* is very common), and yes/no questions with object
+    shift. Prefer personal pronouns (honom, henne, dig, oss, dem)
+  - adverbs that can be end adverbials in a sub clause (e.g. `äntligen`: *att du kom äntligen*)
+  - separable particle verbs, unless the particle is inside one tile (`V=gå upp`) or is a simple
+    place adverbial (`A=in`, `A=hem`)
+  Print every sentence with all its variants to review them (see `errorVariants`).
 - Comma after a fronted subordinate clause is always inserted (optional in modern Swedish, but it helps
   learners see the "comma → verb" pattern).
+- **Nouns: proofread with `node tests/nouns.test.js`.** It prints every noun's paradigm, group, rule texts
+  and generated wrong forms. Check new nouns there, especially that the derived group is right and no
+  wrong form is actually acceptable Swedish. Prefer concrete, countable nouns: the Lucktext templates
+  (*Här är tre ___.*) assume a countable noun, and all four forms are required.
+- **Typing Swedish letters:** use `charBar()` from `exercises/shared.js` next to any text input.
 - Code style: 2-space indent, single quotes, short comments explaining *why*. Match the existing files.
 
 ## 9. Tests
@@ -267,13 +339,20 @@ confirm). There's no export/sync.
 - `diagnose` ignores case and punctuation
 - tokens cover every field value
 
-Run `npm test` after any change to content or `core/sentence.js`. There are no UI tests. Verify UI changes by
+[tests/nouns.test.js](tests/nouns.test.js) checks unique nouns, topic sizes, plural-group derivation, gender
+consistency of groups 1/2/4, a rule for every form, that wrong forms are never correct or another noun's real
+form, alternatives, and `explain` messages.
+
+Run `npm test` after any change to content or core modules. There are no UI tests. Verify UI changes by
 launching the app (see §2).
 
 ## 10. Status and possible next steps
 
-Done: Ordföljd section with 8 topics, ~66 sentences, 15 transforms, 8 exercise types, stats, dark mode. The
-app has been driven end to end (mixed sessions, no console errors).
+Done:
+- Ordföljd: 8 topics, 201 sentences, 45 transforms, 7 exercise types + Blandat.
+- Substantiv: 5 topics, 147 nouns, 5 exercise types + Blandat.
+- Shared: stats, dark mode, å/ä/ö buttons. Both sections have been driven end to end (mixed sessions, no
+  console errors).
 
 Ideas the user may want next (not started):
 - **More sentences per topic**, especially the topics the user is weakest in. Topic accuracy is shown on the
@@ -285,6 +364,23 @@ Ideas the user may want next (not started):
 - **Particle verbs**, **multiple sentence adverbs** (*inte heller, inte alltid*), and **reflexives**
   (*han tvättar sig inte*).
 - Audio (TTS) for sentences, and spaced repetition across days instead of per-session weighting.
-- Next grammar sections (the placeholders in `sections/index.js`), with their own item models (see §6).
+- Next grammar sections (the placeholders in `sections/index.js`), with their own item models (see §6 and §11).
+- Substantiv: more nouns; uncountable nouns (*mjölk, vatten*) would need optional plural forms.
 - Packaging (electron-builder) if the user wants a double-clickable app.
 - Git: the project had no commits at the time of writing. Check `git log` before assuming history.
+
+## 11. Exercise ideas agreed for the remaining sections
+
+From a discussion with the user (not yet researched in depth):
+- **Adjektiv:** agreement (-, -t, -a), irregulars (liten/litet/lilla/små), double definiteness (*den stora
+  bilen*), predicative agreement (*huset är stort*). Noun-phrase tile builder (reuse `tiles.js`), transform
+  *en röd bil → det röda huset → de röda bilarna*, attributive/predicative pairs, comparison. Builds on the
+  noun genders, so reuse `NOUNS`.
+- **Verb:** verb groups and principal parts grid (*tala – talar – talade – talat*), tense choice in context
+  with time clues (preteritum vs perfekt), modal + bare infinitive, ska vs kommer att, s-passive later.
+- **Pronomen:** *sin/sitt/sina* vs *hans/hennes* (who owns what), reflexive *sig*, subject/object forms
+  (*de/dem*), possessive agreement (*min/mitt/mina*).
+- **Prepositioner:** time-expression grid (*i fredags / på fredag / på fredagar*, *om/för … sedan*, *i två år*),
+  i vs på for places, verb + preposition pairs; distractors based on English interference.
+- Cross-cutting: a reusable gap-fill and form-grid exercise, and spaced repetition across days for
+  memorisation topics (gender, irregular verbs, prepositions).

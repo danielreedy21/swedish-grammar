@@ -1,6 +1,7 @@
 # Svensk grammatik
 
-An Electron app with exercises for Swedish grammar. The first section is **Ordföljd** (word order).
+An Electron app with exercises for Swedish grammar. Two sections are finished: **Ordföljd** (word order) and
+**Substantiv** (nouns: en/ett, definite forms, the five plural groups, irregular nouns).
 
 ```bash
 npm install
@@ -28,6 +29,8 @@ what went wrong in your own answer.
 
 ## Exercise types
 
+### Ordföljd
+
 | Exercise | Skill |
 |---|---|
 | Bygg meningen | Build a sentence from tiles (production) |
@@ -39,11 +42,26 @@ what went wrong in your own answer.
 | Skriv meningen | Type the full sentence |
 | Blandat | A random type per sentence |
 
+### Substantiv
+
+| Exercise | Skill |
+|---|---|
+| Sortera en/ett | Fast gender recall |
+| Böj ordet | Type the missing forms (en bil – bilen – bilar – bilarna) |
+| Välj rätt form | Pick the right form among typical overgeneralisations (*bokar*, *fönsteret*) |
+| Lucktext | Type the form in a sentence, cued by English |
+| Vilken pluralgrupp? | Sort nouns into plural groups 1–5 |
+| Blandat | A random type per noun |
+
+Every noun is stored once with its gender and four forms; the plural group, rule explanations and wrong
+answer options are derived from that (`src/core/nouns.js`).
+
 Missed sentences come back once at the end of a session, and sentences you got wrong come up more often in later sessions.
 Progress is saved locally.
 
 ## Adding content
 
 - Sentences: `src/sections/ordfoljd/items.js`; theory: `src/sections/ordfoljd/topics.js`
+- Nouns: `src/sections/substantiv/nouns.js`; theory: `src/sections/substantiv/topics.js`
 - New grammar section: add a folder under `src/sections/` and register it in `src/sections/index.js`
 - New exercise type: add a module in `src/exercises/` and register it in `src/exercises/index.js`
