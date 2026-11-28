@@ -361,3 +361,19 @@ button.tile:hover:not(:disabled) { border-color: var(--accent); transform: trans
   background: var(--panel); border-radius: 7px; font-size: 16px;
 }
 .char-btn:hover { border-color: var(--accent); }
+
+/* ---------- Prepositioner ---------- */
+.prep-line { font-size: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 6px; white-space: pre-wrap; }
+.prep-gap { display: inline-block; min-width: 3.5em; text-align: center; border-bottom: 2px solid var(--accent); font-weight: 700; padding: 0 4px; }
+.prep-gap.right { color: var(--good); border-bottom-color: var(--good); }
+.prep-gap.wrong { color: var(--bad); border-bottom-color: var(--bad); }
+.cloze-input.short { width: 7em; }
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.prep-sentence { font-size: 18px; margin-top: 12px; }
+.prep-sentence mark { background: var(--f-a); color: inherit; padding: 1px 4px; border-radius: 4px; font-weight: 700; }
+.pair-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 16px; }
+.pair-stem { justify-content: space-between; }
+.pair-gloss { font-size: 13px; }
+.choice.selected { border-color: var(--accent); background: var(--accent-soft); outline: 2px solid var(--accent); }
+.choice.used { opacity: 0.55; }
+.gap-hint { color: var(--ink-2); font-size: 16px; font-style: italic; }

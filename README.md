@@ -1,7 +1,9 @@
 # Svensk grammatik
 
-An Electron app with exercises for Swedish grammar. Two sections are finished: **Ordföljd** (word order) and
-**Substantiv** (nouns: en/ett, definite forms, the five plural groups, irregular nouns).
+An Electron app with exercises for Swedish grammar. Four sections are finished: **Ordföljd** (word order),
+**Substantiv** (nouns: en/ett, definite forms, the five plural groups, irregular nouns), **Verb** (verb groups,
+strong verbs, imperative, preteritum vs perfekt, infinitive with or without att) and **Prepositioner** (time
+expressions, i/på/vid, till/hos/hem/hemma, verb and adjective + preposition).
 
 ```bash
 npm install
@@ -56,6 +58,28 @@ what went wrong in your own answer.
 Every noun is stored once with its gender and four forms; the plural group, rule explanations and wrong
 answer options are derived from that (`src/core/nouns.js`).
 
+### Prepositioner
+
+| Exercise | Skill |
+|---|---|
+| Välj preposition | Pick the preposition; the English word-for-word choice is always an option |
+| Lucktext | Type the preposition or time expression |
+| Rätt eller fel? | Judge whether a sentence uses the right preposition |
+| Para ihop | Match verbs/adjectives with their prepositions |
+| Blandat | A random type per sentence |
+
+Each sentence names its "English trap" (*tänka om* from "think about"), and the feedback explains it.
+
+### Verb
+
+| Exercise | Skill |
+|---|---|
+| Böj verbet | Type the forms (tala – talar – talade – talat, or the imperative) |
+| Vilken form? | Pick the right form among other groups' patterns (*skrivde*, *köpade*) |
+| Vilken verbgrupp? | Sort verbs into groups 1, 2a, 2b, 3, 4 |
+| Välj verbform / Lucktext / Rätt eller fel? | Preteritum or perfekt, and infinitive with or without *att*, in sentences |
+| Blandat | A random type per item |
+
 Missed sentences come back once at the end of a session, and sentences you got wrong come up more often in later sessions.
 Progress is saved locally.
 
@@ -63,5 +87,7 @@ Progress is saved locally.
 
 - Sentences: `src/sections/ordfoljd/items.js`; theory: `src/sections/ordfoljd/topics.js`
 - Nouns: `src/sections/substantiv/nouns.js`; theory: `src/sections/substantiv/topics.js`
+- Prepositions: `src/sections/prepositioner/items.js`; theory: `src/sections/prepositioner/topics.js`
+- Verbs: `src/sections/verb/verbs.js` (verbs), `src/sections/verb/items.js` (sentences); theory: `topics.js`
 - New grammar section: add a folder under `src/sections/` and register it in `src/sections/index.js`
 - New exercise type: add a module in `src/exercises/` and register it in `src/exercises/index.js`

@@ -7,8 +7,10 @@ Handover notes for anyone (person or agent) continuing work on this app. Read th
 
 A desktop app (Electron) for **practising Swedish grammar through exercises**. It was built for one learner
 whose immediate problem was **word order (ordföljd)**, so that was the first section. **Substantiv** (nouns:
-gender, definite forms, plural groups) is the second finished section. Adjektiv, Verb, Pronomen and
-Prepositioner are placeholders marked "Kommer snart" (§11 has the exercise ideas agreed for them).
+gender, definite forms, plural groups), **Verb** (verb groups, strong verbs, imperative, preteritum vs perfekt,
+infinitive with/without att) and **Prepositioner** (time expressions, place, direction, verb/adjective +
+preposition) are also finished. Adjektiv and Pronomen are placeholders marked "Kommer snart" (§11 has the
+exercise ideas agreed for them).
 
 Design goals, in priority order:
 
@@ -82,6 +84,10 @@ src/
     scheme.js               Renders read-only satsschema tables (feedback + theory)
     nouns.js                ★ Substantiv model: N() helper, plural groups, rule texts, wrong forms, explain()
     paradigm.js             Renders noun paradigm tables (en bil – bilen – bilar – bilarna)
+    prep.js                 ★ Gap-item model (Prepositioner, and Verb's sentence topics): P(), traps, explain()
+    verbs.js                ★ Verb model: V() helper, imperative, group rules, strong-verb patterns, wrong forms
+    verbtable.js            Renders verb principal-part tables
+    table.js                renderTable() for theory tables, renderHighlighted() for gap-item feedback
     stats.js                localStorage progress: per item and per topic; item weighting for sampling
     util.js                 el() DOM helper, shuffle, shuffleChanged, pick
   exercises/
@@ -101,6 +107,18 @@ src/
       valj-form.js          Välj rätt form: multiple choice among generated overgeneralisations
       lucktext.js           Lucktext: type the form in a template sentence, cued by English
       grupp.js              Vilken pluralgrupp?: pick group 1–5 (plural topic only)
+    prepositioner/
+      shared.js             gapSentence(): the item sentence with a node in the gap
+      valj-prep.js          Välj preposition: multiple choice, English trap always included
+      prep-lucka.js         Lucktext: type the preposition / time expression
+      prep-rattfel.js       Rätt eller fel?: judge a sentence (wrong versions prefer the trap)
+      prep-par.js           Para ihop: match 4 verbs/adjectives with their prepositions (uses ctx.items)
+      (the three gap exercises above are generic: they only use gap-item fields, and show item.h as a hint)
+    verb/
+      bojning.js            Böj verbet: type the principal parts (or the imperative)
+      form.js               Vilken form?: multiple choice among other groups' patterns
+      grupp.js              Vilken verbgrupp?: 1 / 2a / 2b / 3 / 4 (grupper topic)
+      gap.js                verb-valj / verb-lucka / verb-rattfel = the prepositioner gap exercises, renamed
   views/
     home.js                 Section page: topic chips (with accuracy), length, exercise cards, theory tabs
     session.js              Practice session: queue, check/next flow, feedback, retry-once, summary
@@ -114,8 +132,19 @@ src/
       index.js              Builds one item per (topic, noun), declares exercises and hooks
       topics.js             5 topics with theory; examples are lists of nouns shown as paradigm tables
       nouns.js              NOUNS: 147 nouns grouped by plural group, irregulars, compounds
+    prepositioner/
+      index.js              Builds items (attaches rule text), hooks, theory tables
+      topics.js             5 topics; examples are { head, rows } tables
+      items.js              RULES (shared rule texts) and ITEMS: 114 gap sentences
+    verb/
+      index.js              Two item kinds: verb items per (topic, verb) and gap items; hooks
+      topics.js             5 topics with theory tables
+      verbs.js              VERBS: 110 verbs with explicit group
+      items.js              RULES and ITEMS for the tempus and infinitiv topics (43 gap sentences)
 tests/sentence.test.js      Ordföljd: data integrity + sentence/error-generation tests
 tests/nouns.test.js         Substantiv: groups, rules, wrong forms; prints every noun for proofreading
+tests/prep.test.js          Prepositioner: options, traps, rules, collocations; prints every item + wrong version
+tests/verbs.test.js         Verb: group consistency, imperatives, wrong forms, gap items; prints everything
 ```
 
 ## 4. The core idea: every sentence is a satsschema
@@ -277,6 +306,48 @@ Derived from the forms:
 - `explain(noun, form, answer)`: "«husen» är bestämd form plural – här söks bestämd form singular", or
   "«bokar» = plural på -ar (grupp 2)", followed by the rule.
 
+## 6c. The Prepositioner model (`core/prep.js`)
+
+An item is one sentence with one gap:
+`P('Jag tänker ofta [på] dig.', 'I often think about you.', { t: 'om', te: 'about', w: ['för', 'av'], c: 'tänka på = think about' })`
+- `[på/över]` lists accepted answers (first is canonical). The gap may be a whole phrase (`[i fredags]`).
+- `w`: wrong options, **written by hand and vetted**. Random prepositions are too often valid Swedish with a
+  different meaning (*lita till*, *hälsa till*, *rädd om*, *vid stationen*), so there is no generated pool.
+- `t` + `te`: the English word-for-word trap (*om* from "about"). Always offered in Välj, preferred in Rätt
+  eller fel, and explained ("Engelskans «about» lockar till «om» …").
+- `c`: collocation + gloss for verb/adjective items. Must end with the canonical answer (the matching exercise
+  splits it into stem + preposition); keep alternatives out of `c`.
+- `r`: key into `RULES` (items.js); the section index attaches the text as `item.rule`.
+- `wn`: notes for particular wrong options, used when a "wrong" option is real Swedish with another meaning
+  (*i en vecka* = for a week, *i landet* = in the nation).
+Item ids are positional (`prep-<topic>-<n>`): append new items at the end of a topic.
+
+The gap model is shared: the Verb section uses the same `P()` items for its sentence topics, with `h` (the
+base verb) shown as a hint next to the gap, and reuses the three gap exercises under its own ids.
+
+Time-expression items deliberately contrast forms that are all real Swedish (*i fredags / på fredag / på
+fredagar*); the English sentence decides which is right. Elsewhere, prefer wrong options that are wrong in any
+reading.
+
+## 6d. The Verb model (`core/verbs.js`)
+
+`V('2b', 'köpa köper köpte köpt', 'buy', { noImp, notWrong, imp })`. The group is **written explicitly**
+('1', '2a', '2b', '3', '4') rather than derived: spelling rules (glömde, tände, använt) make derivation
+fragile. `tests/verbs.test.js` checks that the forms fit the declared group.
+- `imp` is derived (group 1/3 = infinitive; others drop -a, two-letter verbs keep it, final -mm → -m).
+- `noImp`: left out of the Imperativ topic (modal/stative verbs).
+- `notWrong`: generated forms that must not be offered as mistakes (*vart*, common in speech for *varit*).
+- `verbWrongForms()` applies other groups' patterns (*köpade*, *skrivde*, *skrevit*, *drickit*), filters
+  implausible strings (new vowel pairs, triple letters) and other verbs' real forms (*satt*).
+- `strongPattern()` names the vowel family (i – e – i like skriva, bita, bli) for group 4 feedback.
+
+Two item kinds live in one section: verb items (`item.verb`, topics grupper/starka/imperativ) and gap items
+(`item.answers`, topics tempus/infinitiv). Exercises pick their kind in `supports()`; hooks branch on
+`item.verb`. The gap exercises' `supports()` requires `item.answers`, so they never get verb items.
+
+Writing tense items: don't start a sentence with a time word or question word when the wrong options include
+*har + supinum* – the option would also break word order (*Vad har gjort du*). Put the time expression last.
+
 ## 7. Persistence
 
 `localStorage` key `svensk-grammatik-stats-v1`:
@@ -325,6 +396,9 @@ confirm). There's no export/sync.
   and generated wrong forms. Check new nouns there, especially that the derived group is right and no
   wrong form is actually acceptable Swedish. Prefer concrete, countable nouns: the Lucktext templates
   (*Här är tre ___.*) assume a countable noun, and all four forms are required.
+- **Prepositions: proofread with `node tests/prep.test.js`.** It prints every sentence with every wrong
+  version. For each ✗ line ask: could this be correct Swedish with another meaning? If yes, replace the option
+  or add a `wn` note. Accept both spellings where Swedish has two (`[i morgon/imorgon]`).
 - **Typing Swedish letters:** use `charBar()` from `exercises/shared.js` next to any text input.
 - Code style: 2-space indent, single quotes, short comments explaining *why*. Match the existing files.
 
@@ -351,6 +425,8 @@ launching the app (see §2).
 Done:
 - Ordföljd: 8 topics, 201 sentences, 45 transforms, 7 exercise types + Blandat.
 - Substantiv: 5 topics, 147 nouns, 5 exercise types + Blandat.
+- Prepositioner: 5 topics, 114 sentences, 4 exercise types + Blandat.
+- Verb: 5 topics, 110 verbs + 43 sentences, 6 exercise types + Blandat.
 - Shared: stats, dark mode, å/ä/ö buttons. Both sections have been driven end to end (mixed sessions, no
   console errors).
 
@@ -366,6 +442,8 @@ Ideas the user may want next (not started):
 - Audio (TTS) for sentences, and spaced repetition across days instead of per-session weighting.
 - Next grammar sections (the placeholders in `sections/index.js`), with their own item models (see §6 and §11).
 - Substantiv: more nouns; uncountable nouns (*mjölk, vatten*) would need optional plural forms.
+- Verb: s-passive, particle verbs, and ska vs kommer att (left out on purpose: the difference is soft in
+  real use, so multiple-choice items would often mark acceptable Swedish as wrong).
 - Packaging (electron-builder) if the user wants a double-clickable app.
 - Git: the project had no commits at the time of writing. Check `git log` before assuming history.
 
@@ -376,11 +454,7 @@ From a discussion with the user (not yet researched in depth):
   bilen*), predicative agreement (*huset är stort*). Noun-phrase tile builder (reuse `tiles.js`), transform
   *en röd bil → det röda huset → de röda bilarna*, attributive/predicative pairs, comparison. Builds on the
   noun genders, so reuse `NOUNS`.
-- **Verb:** verb groups and principal parts grid (*tala – talar – talade – talat*), tense choice in context
-  with time clues (preteritum vs perfekt), modal + bare infinitive, ska vs kommer att, s-passive later.
 - **Pronomen:** *sin/sitt/sina* vs *hans/hennes* (who owns what), reflexive *sig*, subject/object forms
   (*de/dem*), possessive agreement (*min/mitt/mina*).
-- **Prepositioner:** time-expression grid (*i fredags / på fredag / på fredagar*, *om/för … sedan*, *i två år*),
-  i vs på for places, verb + preposition pairs; distractors based on English interference.
 - Cross-cutting: a reusable gap-fill and form-grid exercise, and spaced repetition across days for
   memorisation topics (gender, irregular verbs, prepositions).

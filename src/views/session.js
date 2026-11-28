@@ -66,6 +66,7 @@ export function renderSession(root, section, config, nav) {
   root.append(view);
 
   const ctx = {
+    items: section.items, // for exercises that combine several items (Para ihop)
     setReady: (ready) => (checkBtn.disabled = !ready),
     submit: (result) => finish(result),
   };
