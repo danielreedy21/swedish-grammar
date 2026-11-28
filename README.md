@@ -11,7 +11,7 @@ npm start      # launch the app
 npm test       # validate exercise data and sentence logic
 ```
 
-Requires Node 18+ (Electron is pinned to v39, the last release that installs on Node 18).
+Requires Node 18+ (Electron is pinned to v39, the last release that installs on Node 18; Electron 40+ needs Node 22.12+).
 
 ## How it works
 

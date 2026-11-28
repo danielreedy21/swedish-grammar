@@ -35,19 +35,22 @@ intermediate learner.
 ```bash
 npm install
 npm start     # electron .
-npm test      # node --test tests/  (data validation + sentence logic)
+npm test      # node --test tests/*.test.js  (data validation + sentence logic)
 ```
 
-- **Node 18.12 on the dev machine.** Electron is pinned to **v39** (`^39` in devDependencies). Electron ≥ 40
-  needs Node ≥ 22.12 and its install script fails on Node 18 (`ERR_REQUIRE_ESM`). Upgrade Electron only
-  together with Node.
+- **Node 22.23 on the dev machine** (it was Node 18.12 when the project started). Electron is pinned to
+  **v39** (`^39` in devDependencies), the last release that installs on Node 18: Electron ≥ 40 needs
+  Node ≥ 22.12 (its install script fails on older Node with `ERR_REQUIRE_ESM`). The dev machine now meets that,
+  so upgrading Electron is possible but not done yet; keep v39 if the app must still install on Node 18–22.11.
+- **Test script uses a glob** (`tests/*.test.js`, expanded by the shell). Node ≥ 21 treats a bare directory
+  argument (`node --test tests/`) as a module path and fails with "Cannot find module …/tests".
 - **No build step, no bundler, no framework.** Plain ES modules loaded straight from `src/` by
   `<script type="module">`. `package.json` has `"type": "module"`, so the Electron main process file is
   **`main.cjs`** (CommonJS).
 - **`ELECTRON_RUN_AS_NODE=1` gotcha.** Shells spawned by the VS Code extension host (including Claude Code in
   VS Code) have this set, which makes Electron behave like plain Node ("bad option: --remote-debugging-port").
   Unset it before launching: `env -u ELECTRON_RUN_AS_NODE npm start`. A normal terminal does not have it.
-- **Node 18's test runner** only prints the file-level result by default. Use
+- **The test runner** (`node --test`) may only print the file-level result. Use
   `node tests/sentence.test.js` to see per-test output and the printed list of every sentence (useful for
   proofreading Swedish).
 
@@ -445,7 +448,7 @@ Ideas the user may want next (not started):
 - Verb: s-passive, particle verbs, and ska vs kommer att (left out on purpose: the difference is soft in
   real use, so multiple-choice items would often mark acceptable Swedish as wrong).
 - Packaging (electron-builder) if the user wants a double-clickable app.
-- Git: the project had no commits at the time of writing. Check `git log` before assuming history.
+- Git: check `git log` before assuming history; recent work may still be uncommitted.
 
 ## 11. Exercise ideas agreed for the remaining sections
 
