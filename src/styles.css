@@ -377,3 +377,21 @@ button.tile:hover:not(:disabled) { border-color: var(--accent); transform: trans
 .choice.selected { border-color: var(--accent); background: var(--accent-soft); outline: 2px solid var(--accent); }
 .choice.used { opacity: 0.55; }
 .gap-hint { color: var(--ink-2); font-size: 16px; font-style: italic; }
+
+/* ---------- Language switch ---------- */
+.lang-switch { display: flex; gap: 3px; margin: 0 8px 18px; padding: 3px; background: var(--panel-2); border-radius: 9px; }
+.lang-btn { flex: 1; border: 0; background: none; border-radius: 7px; padding: 5px 8px; font-size: 13px; color: var(--ink-2); }
+.lang-btn.active { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+.lang-btn:hover:not(.active) { color: var(--accent); }
+.flag-es { background: linear-gradient(180deg, #c60b1e 25%, #ffc400 25%, #ffc400 75%, #c60b1e 75%); }
+
+/* Section options on the home page (next to the length select) */
+.opt-toggle, .opt-select { display: inline-flex; align-items: center; gap: 6px; margin-left: 14px; font-size: 14px; }
+
+/* ---------- Español: verbos ---------- */
+.es-tense { font-size: 19px; font-weight: 600; margin: 0 0 6px; }
+.es-line { display: flex; align-items: center; gap: 12px; }
+.es-pronoun { font-size: 22px; font-weight: 700; min-width: 5.5em; text-align: right; }
+.es-line .type-input { max-width: 22em; }
+.es-formal { margin: 8px 0 0; font-size: 13px; }
+.es-conj { width: auto; min-width: 320px; }

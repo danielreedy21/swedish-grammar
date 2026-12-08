@@ -46,6 +46,11 @@ export function itemWeight(stats, item) {
   return 1 + s.wrong / (s.right + s.wrong + 1);
 }
 
-export function resetStats() {
-  save(empty());
+// Without arguments everything is cleared; otherwise only the given items' and topics' progress.
+export function resetStats(items, topics) {
+  if (!items) return save(empty());
+  const stats = loadStats();
+  for (const it of items) delete stats.items[it.id];
+  for (const t of topics) delete stats.topics[t.id];
+  save(stats);
 }

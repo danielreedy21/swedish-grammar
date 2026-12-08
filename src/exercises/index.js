@@ -18,6 +18,7 @@ import verbBojning from './verb/bojning.js';
 import verbForm from './verb/form.js';
 import verbGrupp from './verb/grupp.js';
 import { verbValj, verbLucka, verbRattfel } from './verb/gap.js';
+import esConjugar from './es-verbos/conjugar.js';
 
 const blandat = {
   id: 'blandat',
@@ -28,4 +29,4 @@ const blandat = {
   supports: () => true,
 };
 
-export const EXERCISES = Object.fromEntries([bygg, rattFel, valj, placera, omvandla, schema, skriv, enEtt, bojning, valjForm, lucktext, grupp, valjPrep, prepLucka, prepRattfel, prepPar, verbBojning, verbForm, verbGrupp, verbValj, verbLucka, verbRattfel, blandat].map((e) => [e.id, e]));
+export const EXERCISES = Object.fromEntries([bygg, rattFel, valj, placera, omvandla, schema, skriv, enEtt, bojning, valjForm, lucktext, grupp, valjPrep, prepLucka, prepRattfel, prepPar, verbBojning, verbForm, verbGrupp, verbValj, verbLucka, verbRattfel, esConjugar, blandat].map((e) => [e.id, e]));

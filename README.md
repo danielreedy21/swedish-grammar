@@ -1,9 +1,11 @@
 # Svensk grammatik
 
-An Electron app with exercises for Swedish grammar. Four sections are finished: **Ordföljd** (word order),
+An Electron app with grammar exercises for **Swedish** and **Spanish** (switch language at the top of the
+sidebar). Swedish has four finished sections: **Ordföljd** (word order),
 **Substantiv** (nouns: en/ett, definite forms, the five plural groups, irregular nouns), **Verb** (verb groups,
 strong verbs, imperative, preteritum vs perfekt, infinitive with or without att) and **Prepositioner** (time
-expressions, i/på/vid, till/hos/hem/hemma, verb and adjective + preposition).
+expressions, i/på/vid, till/hos/hem/hemma, verb and adjective + preposition). Spanish has **Verbos**: conjugating
+the 100 most common verbs in seven tenses.
 
 ```bash
 npm install
@@ -80,6 +82,18 @@ Each sentence names its "English trap" (*tänka om* from "think about"), and the
 | Välj verbform / Lucktext / Rätt eller fel? | Preteritum or perfekt, and infinitive with or without *att*, in sentences |
 | Blandat | A random type per item |
 
+### Español: Verbos
+
+| Exercise | Skill |
+|---|---|
+| Conjugar | Given a tense, a subject and a verb, type the form (*tener · indefinido · ellos → tuvieron*) |
+
+Tenses (the topic chips): presente, pretérito indefinido, imperfecto, pretérito perfecto, futuro, condicional and
+presente de subjuntivo. Options: include or skip *vosotros*, and practise the top 25, 50 or 100 verbs. Accents
+count; the subject pronoun is optional. Wrong answers are explained: a missing accent, the form of another person
+or tense, a regular form for an irregular verb, a missing stem change. Every form is derived from a short verb
+definition (`src/core/es-verbs.js`), checked against hand-written tables in `tests/es-verbs.test.js`.
+
 Missed sentences come back once at the end of a session, and sentences you got wrong come up more often in later sessions.
 Progress is saved locally.
 
@@ -89,5 +103,6 @@ Progress is saved locally.
 - Nouns: `src/sections/substantiv/nouns.js`; theory: `src/sections/substantiv/topics.js`
 - Prepositions: `src/sections/prepositioner/items.js`; theory: `src/sections/prepositioner/topics.js`
 - Verbs: `src/sections/verb/verbs.js` (verbs), `src/sections/verb/items.js` (sentences); theory: `topics.js`
-- New grammar section: add a folder under `src/sections/` and register it in `src/sections/index.js`
+- Spanish verbs: `src/sections/es-verbos/verbs.js`; theory: `src/sections/es-verbos/topics.js`
+- New grammar section: add a folder under `src/sections/` and register it under its language in `src/sections/index.js`
 - New exercise type: add a module in `src/exercises/` and register it in `src/exercises/index.js`

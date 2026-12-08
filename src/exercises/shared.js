@@ -1,12 +1,13 @@
 import { el } from '../core/util.js';
 
-// Buttons that type å/ä/ö/é into the focused text input – for keyboards without Swedish letters.
-// mousedown is cancelled so the input keeps focus and the caret position.
-export function charBar() {
+// Buttons that type special letters (default å/ä/ö/é) into the focused text input – for keyboards without
+// them. mousedown is cancelled so the input keeps focus and the caret position.
+export const SPANISH_CHARS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
+export function charBar(chars = ['å', 'ä', 'ö', 'é'], label = 'Svenska tecken') {
   return el(
     'div',
-    { class: 'char-bar', 'aria-label': 'Svenska tecken' },
-    ['å', 'ä', 'ö', 'é'].map((ch) =>
+    { class: 'char-bar', 'aria-label': label },
+    chars.map((ch) =>
       el('button', {
         class: 'char-btn',
         type: 'button',

@@ -1,6 +1,7 @@
 import { el, pick } from '../core/util.js';
 import { itemWeight, loadStats, record } from '../core/stats.js';
 import { EXERCISES } from '../exercises/index.js';
+import { ui } from '../core/i18n.js';
 
 // Weighted sampling without replacement: weak and unseen items come up more often.
 function sample(pool, n, stats) {
@@ -18,7 +19,9 @@ function sample(pool, n, stats) {
 
 function buildQueue(section, config) {
   const ex = EXERCISES[config.exerciseId];
-  const source = ex.source === 'transforms' ? section.transforms : section.items;
+  // Section options (home page) narrow the pool first, e.g. Spanish: no vosotros, top 25 verbs only.
+  const all = ex.source === 'transforms' ? section.transforms : section.items;
+  const source = section.filterItems ? section.filterItems(all, config.options ?? {}) : all;
   let pool = source.filter((it) => config.topics.includes(it.topic));
   if (!ex.mixed) pool = pool.filter((it) => ex.supports(it));
   // Fall back to all topics if the chosen ones have nothing for this exercise type.
@@ -30,6 +33,7 @@ function buildQueue(section, config) {
 }
 
 export function renderSession(root, section, config, nav) {
+  const t = ui(section);
   const queue = buildQueue(section, config);
   const total = queue.length;
   const retried = new Set();
@@ -45,8 +49,8 @@ export function renderSession(root, section, config, nav) {
   const exTitle = el('span', { class: 'session-ex' });
   const stage = el('div', { class: 'stage' });
   const feedback = el('div', { class: 'feedback', hidden: true });
-  const checkBtn = el('button', { class: 'primary', text: 'Kontrollera', onclick: () => check() });
-  const nextBtn = el('button', { class: 'primary', text: 'Nästa →', hidden: true, onclick: () => next() });
+  const checkBtn = el('button', { class: 'primary', text: t.check, onclick: () => check() });
+  const nextBtn = el('button', { class: 'primary', text: t.next, hidden: true, onclick: () => next() });
 
   const topicTitle = (id) => section.topics.find((t) => t.id === id);
 
@@ -56,7 +60,7 @@ export function renderSession(root, section, config, nav) {
     el(
       'div',
       { class: 'session-bar' },
-      el('button', { class: 'link-btn', text: '← Avsluta', onclick: () => nav.section(section.id) }),
+      el('button', { class: 'link-btn', text: t.quit, onclick: () => nav.section(section.id) }),
       exTitle,
       counter,
     ),
@@ -78,8 +82,8 @@ export function renderSession(root, section, config, nav) {
     answered = false;
     feedback.hidden = true;
     nextBtn.hidden = true;
-    const t = topicTitle(current.item.topic);
-    exTitle.replaceChildren(el('strong', { text: current.ex.title }), el('span', { class: 'muted', text: ` · ${t.title}` }));
+    const tp = topicTitle(current.item.topic);
+    exTitle.replaceChildren(el('strong', { text: current.ex.title }), el('span', { class: 'muted', text: ` · ${tp.title}` }));
     counter.textContent = `${Math.min(done + 1, total)} / ${total}`;
     progressFill.style.width = `${(100 * done) / total}%`;
     checkBtn.disabled = true;
@@ -111,14 +115,14 @@ export function renderSession(root, section, config, nav) {
     }
     progressFill.style.width = `${(100 * done) / total}%`;
 
-    const t = topicTitle(item.topic);
+    const tp = topicTitle(item.topic);
     feedback.className = `feedback ${result.correct ? 'right' : 'wrong'}`;
     const parts = [
-      el('div', { class: 'fb-head' }, el('span', { class: 'fb-icon', text: result.correct ? '✓' : '✗' }), el('strong', { text: result.correct ? pick(['Rätt!', 'Snyggt!', 'Precis!', 'Bra jobbat!']) : 'Inte riktigt' })),
+      el('div', { class: 'fb-head' }, el('span', { class: 'fb-icon', text: result.correct ? '✓' : '✗' }), el('strong', { text: result.correct ? pick(t.praise) : t.notQuite })),
       result.note && el('p', { class: 'fb-note', text: result.note }),
-      !result.correct && result.userText && el('p', { class: 'fb-user' }, el('span', { class: 'muted', text: 'Ditt svar: ' }), el('s', { text: result.userText })),
-      el('p', { class: 'fb-correct' }, el('span', { class: 'muted', text: 'Rätt: ' }), el('strong', { text: section.answerText(item) }), el('span', { class: 'muted', text: `  ${item.en}` })),
-      result.whys?.length ? el('ul', { class: 'fb-why' }, result.whys.map((w) => el('li', { text: w }))) : el('p', { class: 'fb-tip', text: `💡 ${t.tip}` }),
+      !result.correct && result.userText && el('p', { class: 'fb-user' }, el('span', { class: 'muted', text: t.yourAnswer }), el('s', { text: result.userText })),
+      el('p', { class: 'fb-correct' }, el('span', { class: 'muted', text: t.correct }), el('strong', { text: section.answerText(item) }), el('span', { class: 'muted', text: `  ${item.en}` })),
+      result.whys?.length ? el('ul', { class: 'fb-why' }, result.whys.map((w) => el('li', { text: w }))) : el('p', { class: 'fb-tip', text: `💡 ${tp.tip}` }),
       section.renderDetails(item, result),
     ];
     feedback.replaceChildren(...parts.filter(Boolean));
@@ -139,22 +143,22 @@ export function renderSession(root, section, config, nav) {
       el(
         'div',
         { class: 'summary' },
-        el('div', { class: 'score' }, el('span', { class: 'score-num', text: `${right}/${total}` }), el('span', { class: 'muted', text: `${pct}% rätt på första försöket` })),
+        el('div', { class: 'score' }, el('span', { class: 'score-num', text: `${right}/${total}` }), el('span', { class: 'muted', text: `${pct}${t.firstTry}` })),
         missed.length
           ? el(
               'div',
               {},
-              el('h3', { text: 'Att öva mer på' }),
-              el('ul', { class: 'missed' }, Object.entries(byTopic).map(([id, n]) => el('li', {}, el('strong', { text: topicTitle(id).title }), ` – ${n} fel · `, el('span', { class: 'muted', text: topicTitle(id).tip })))),
-              el('h3', { text: 'Det du missade' }),
+              el('h3', { text: t.practiceMore }),
+              el('ul', { class: 'missed' }, Object.entries(byTopic).map(([id, n]) => el('li', {}, el('strong', { text: topicTitle(id).title }), ` – ${t.errors(n)} · `, el('span', { class: 'muted', text: topicTitle(id).tip })))),
+              el('h3', { text: t.missed }),
               el('ul', { class: 'missed' }, missed.map((it) => el('li', {}, el('strong', { text: section.answerText(it) }), el('span', { class: 'muted', text: ` ${it.en}` })))),
             )
-          : el('p', { class: 'lead', text: 'Felfritt – starkt jobbat! 🎉' }),
+          : el('p', { class: 'lead', text: t.flawless }),
         el(
           'div',
           { class: 'actions' },
-          el('button', { class: 'secondary', text: 'Tillbaka', onclick: () => nav.section(section.id) }),
-          el('button', { class: 'primary', text: 'En runda till', onclick: () => nav.session(section, config) }),
+          el('button', { class: 'secondary', text: t.back, onclick: () => nav.section(section.id) }),
+          el('button', { class: 'primary', text: t.again, onclick: () => nav.session(section, config) }),
         ),
       ),
     );

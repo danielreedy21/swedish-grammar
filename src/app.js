@@ -1,5 +1,6 @@
 import { el } from './core/util.js';
-import { SECTIONS } from './sections/index.js';
+import { LANGUAGES, SECTIONS, languageOf } from './sections/index.js';
+import { UI } from './core/i18n.js';
 import { renderSectionHome } from './views/home.js';
 import { renderSession } from './views/session.js';
 
@@ -27,12 +28,29 @@ export const nav = {
 };
 
 function renderSidebar(activeId) {
+  const lang = languageOf(SECTIONS.find((s) => s.id === activeId));
+  const t = UI[lang.id];
+  document.title = lang.title;
+  document.documentElement.lang = lang.id;
   sidebar.replaceChildren(
-    el('div', { class: 'brand' }, el('span', { class: 'flag', 'aria-hidden': 'true' }), el('div', {}, el('h1', { text: 'Svensk grammatik' }), el('p', { text: 'Övningar i svensk grammatik' }))),
+    el(
+      'div',
+      { class: 'lang-switch', role: 'tablist' },
+      LANGUAGES.map((l) =>
+        el('button', {
+          class: `lang-btn${l === lang ? ' active' : ''}`,
+          role: 'tab',
+          'aria-selected': String(l === lang),
+          text: l.name,
+          onclick: () => l !== lang && nav.section(l.sections.find((s) => s.ready).id),
+        }),
+      ),
+    ),
+    el('div', { class: 'brand' }, el('span', { class: `flag flag-${lang.id}`, 'aria-hidden': 'true' }), el('div', {}, el('h1', { text: lang.title }), el('p', { text: lang.subtitle }))),
     el(
       'nav',
       { class: 'section-nav' },
-      SECTIONS.map((s) =>
+      lang.sections.map((s) =>
         el(
           'button',
           {
@@ -41,7 +59,7 @@ function renderSidebar(activeId) {
             onclick: () => s.ready && nav.section(s.id),
           },
           el('span', { class: 'section-title', text: s.title }),
-          el('span', { class: 'section-en', text: s.ready ? s.en : 'Kommer snart' }),
+          el('span', { class: 'section-en', text: s.ready ? s.en : t.comingSoon }),
         ),
       ),
     ),

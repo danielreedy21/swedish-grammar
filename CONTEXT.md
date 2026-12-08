@@ -30,6 +30,10 @@ Design goals, in priority order:
 UI language: Swedish headings and labels, with English explanations alongside, because the user is an
 intermediate learner.
 
+**Spanish** was added later as a second practice language (sidebar switch: Svenska / Español). Its first and
+so far only section is **Verbos**: conjugating the 100 most frequent verbs in seven tenses (§6e). Spanish
+sections show Spanish UI labels (`core/i18n.js`); explanations are English in both languages.
+
 ## 2. Running, testing, environment
 
 ```bash
@@ -90,12 +94,15 @@ src/
     prep.js                 ★ Gap-item model (Prepositioner, and Verb's sentence topics): P(), traps, explain()
     verbs.js                ★ Verb model: V() helper, imperative, group rules, strong-verb patterns, wrong forms
     verbtable.js            Renders verb principal-part tables
+    es-verbs.js             ★ Spanish conjugation engine: E() helper, tenses, rule notes, diagnose()
+    es-table.js             Renders one tense of a Spanish verb (feedback)
+    i18n.js                 UI labels per language (sv, es); ui(section) picks by section.lang
     table.js                renderTable() for theory tables, renderHighlighted() for gap-item feedback
-    stats.js                localStorage progress: per item and per topic; item weighting for sampling
+    stats.js                localStorage progress: per item and per topic; item weighting; scoped reset
     util.js                 el() DOM helper, shuffle, shuffleChanged, pick
   exercises/
     index.js                Registry (EXERCISES map, ids must be unique across sections) + "blandat"
-    shared.js               charBar() (å ä ö é buttons), textInput(), nounHeading()
+    shared.js               charBar(chars?) (å ä ö é by default; SPANISH_CHARS), textInput(), nounHeading()
     tiles.js                Reusable click-to-build tile component
     bygg.js                 Bygg meningen: build from tiles (also exports buildWithTiles, startHint)
     ratt-fel.js             Rätt eller fel?: grammaticality judgement
@@ -122,11 +129,13 @@ src/
       form.js               Vilken form?: multiple choice among other groups' patterns
       grupp.js              Vilken verbgrupp?: 1 / 2a / 2b / 3 / 4 (grupper topic)
       gap.js                verb-valj / verb-lucka / verb-rattfel = the prepositioner gap exercises, renamed
+    es-verbos/
+      conjugar.js           Conjugar: tense + subject + verb → type the form (Spanish)
   views/
     home.js                 Section page: topic chips (with accuracy), length, exercise cards, theory tabs
     session.js              Practice session: queue, check/next flow, feedback, retry-once, summary
   sections/
-    index.js                SECTIONS registry (ready: false = "Kommer snart")
+    index.js                LANGUAGES (sv, es) with their sections; SECTIONS = flat list (ready: false = "Kommer snart")
     ordfoljd/
       index.js              Assembles the section: parses items/transforms, lists its exercise ids
       topics.js             8 topics: id, title, en, tip (one-liner), theory (HTML), examples (clause specs)
@@ -144,10 +153,15 @@ src/
       topics.js             5 topics with theory tables
       verbs.js              VERBS: 110 verbs with explicit group
       items.js              RULES and ITEMS for the tempus and infinitiv topics (43 gap sentences)
+    es-verbos/
+      index.js              Spanish Verbos: one item per (tense, verb, person); options + filterItems
+      topics.js             7 tenses with theory and example tables
+      verbs.js              VERBS: the 100 most frequent verbs, in frequency order
 tests/sentence.test.js      Ordföljd: data integrity + sentence/error-generation tests
 tests/nouns.test.js         Substantiv: groups, rules, wrong forms; prints every noun for proofreading
 tests/prep.test.js          Prepositioner: options, traps, rules, collocations; prints every item + wrong version
 tests/verbs.test.js         Verb: group consistency, imperatives, wrong forms, gap items; prints everything
+tests/es-verbs.test.js      Spanish: engine vs hand-written tables, well-formed forms, diagnose; prints every verb
 ```
 
 ## 4. The core idea: every sentence is a satsschema
@@ -236,7 +250,7 @@ Each exercise module default-exports:
     destroy?(),                 // remove document listeners
   }
 }
-// ctx.setReady(bool)   enable/disable the Kontrollera button
+// ctx.setReady(bool)   enable/disable the Kontrollera / Comprobar button
 // ctx.submit(result)   for click-to-answer exercises (no check()); submits immediately
 // result = { correct, userText?, whys?: string[], note?: string, highlight?: [{clause, field}] }
 ```
@@ -275,6 +289,15 @@ exercises. Topic ids are used as stats keys, so keep them **unique across sectio
 Item ids: Ordföljd generates `ord-<topic>-<n>` from **position in the list**, so inserting items mid-list
 shifts stats onto other sentences. Append at the end of a topic list. Substantiv uses
 `sub-<topic>-<singular>`, so order doesn't matter there, but singulars must be unique.
+
+**Languages.** `sections/index.js` exports `LANGUAGES` (`{ id, name, title, subtitle, sections }`) and sets
+`section.lang` on each section; `SECTIONS` is the flat list. The sidebar shows the active section's language,
+and the language switch opens that language's first ready section. Views take their labels from
+`ui(section)` (`core/i18n.js`): add a key to **both** `sv` and `es` when adding UI text to a shared view.
+
+**Options (optional).** A section may declare `options` (`{ id, type: 'toggle' | 'select', label, default,
+values? }`), shown on the home page next to the length select, and `filterItems(items, options)`, which the
+session applies before sampling. The Spanish section uses them for "Incluir vosotros" and "Top 25/50/100".
 
 Each section has its **own item model**: the satsschema in `core/sentence.js` is word-order-only, the noun
 paradigm in `core/nouns.js` is noun-only. New sections (Adjektiv, Verb …) should add their own core module
@@ -351,13 +374,35 @@ Two item kinds live in one section: verb items (`item.verb`, topics grupper/star
 Writing tense items: don't start a sentence with a time word or question word when the wrong options include
 *har + supinum* – the option would also break word order (*Vad har gjort du*). Put the time expression last.
 
+## 6e. The Spanish verb model (`core/es-verbs.js`)
+
+`E('tener', 'have', { st: 'ie', yo: 'tengo', pret: 'tuv', fut: 'tendr' })`: only what is irregular is written,
+everything else is derived. Options: `st` stem change ('ie', 'ue' incl. jugar u → ue, 'i'), `yo` irregular yo
+present (its stem is also the subjunctive stem in every person), `subj` subjunctive stem otherwise (saber → sep),
+`pret` strong preterite stem (+ `pret3` for hizo), `fut` future/conditional stem, `pp` participle, `forms`
+whole irregular tenses (ser, ir, estar, haber, dar, ver, oír), `persons` (ocurrir: 3rd person only),
+`noPerfecto` (haber).
+- Automatic: spelling changes (busqué, llegué, empecé, sigo, dirijo, conozco), vowel-stem preterites (leyó,
+  leíste, leído), -ir raising (sintió, pidamos, murieron), -eron after j (dijeron), future stem from the
+  infinitive without accent (oír → oiré).
+- Seven tenses = seven topics (`es-presente` … `es-subjuntivo`). Items are one per (tense, verb, person),
+  id `es-<tense>-<inf>-<person>`, 4166 in all. `VERBS` order is frequency rank: the "Top n" option takes the
+  first n, so **append new verbs or re-rank deliberately**.
+- `diagnose()` drops a leading subject pronoun, ignores case, but **counts accents** (hablo ≠ habló). It names
+  accent-only mistakes, the form of another person or tense, regularisations (tenió, penso), a one-word
+  perfect; then `notesFor()` adds the rule for that exact form (stem change, irregular stem, spelling …).
+- Proofread with `node tests/es-verbs.test.js` (prints all 100 verbs in all tenses). When adding a verb with
+  anything unusual, add its forms to `EXPECTED` in the test, written by hand, not copied from the output.
+- The list is corpus frequency, so some learner staples (comer, beber, dormir, comprar) are not in it.
+
 ## 7. Persistence
 
 `localStorage` key `svensk-grammatik-stats-v1`:
 `{ items: { [id]: {right, wrong, last, seen} }, topics: { [topicId]: {right, wrong} } }`.
 `itemWeight` prefers items last answered wrong (5), then unseen (3), then others (1 + error rate). Sessions
-sample by weight without replacement. "Nollställ statistik" on the home page resets everything (click twice to
-confirm). There's no export/sync.
+sample by weight without replacement. Swedish and Spanish share the key (ids and topic ids are prefixed, e.g.
+`es-…`). The reset button on the home page ("Nollställ statistik" / "Borrar estadísticas", click twice) clears
+only the **current language's** items and topics. There's no export/sync.
 
 ## 8. Conventions and gotchas
 
@@ -420,6 +465,10 @@ confirm). There's no export/sync.
 consistency of groups 1/2/4, a rule for every form, that wrong forms are never correct or another noun's real
 form, alternatives, and `explain` messages.
 
+[tests/es-verbs.test.js](tests/es-verbs.test.js) compares the engine with hand-written tables for ~50 verbs,
+checks that every form is well-formed (letters only, at most one accent per word), item ids and the options
+filter, answer normalisation, `diagnose` messages, and that every form has a rule note.
+
 Run `npm test` after any change to content or core modules. There are no UI tests. Verify UI changes by
 launching the app (see §2).
 
@@ -430,8 +479,11 @@ Done:
 - Substantiv: 5 topics, 147 nouns, 5 exercise types + Blandat.
 - Prepositioner: 5 topics, 114 sentences, 4 exercise types + Blandat.
 - Verb: 5 topics, 110 verbs + 43 sentences, 6 exercise types + Blandat.
-- Shared: stats, dark mode, å/ä/ö buttons. Both sections have been driven end to end (mixed sessions, no
-  console errors).
+- Español – Verbos: 7 tenses, 100 verbs, 1 exercise type (Conjugar), options for vosotros and verb range.
+- Shared: stats, dark mode, å/ä/ö (and á é í ó ú ñ ü) buttons, language switch. Driven end to end in the app
+  (sessions in both languages, scoped reset, no console errors).
+- When driving the app with Playwright, pass `--user-data-dir=<scratch dir>` in `args` so the test doesn't
+  touch the user's real progress.
 
 Ideas the user may want next (not started):
 - **More sentences per topic**, especially the topics the user is weakest in. Topic accuracy is shown on the
@@ -447,6 +499,9 @@ Ideas the user may want next (not started):
 - Substantiv: more nouns; uncountable nouns (*mjölk, vatten*) would need optional plural forms.
 - Verb: s-passive, particle verbs, and ska vs kommer att (left out on purpose: the difference is soft in
   real use, so multiple-choice items would often mark acceptable Swedish as wrong).
+- Spanish: more sections (ser vs estar, por vs para, preterite vs imperfect in context, gender/articles,
+  object pronouns), imperative and imperfect subjunctive tenses, sentence-context conjugation drills, and a
+  "full table" exercise (type all six forms).
 - Packaging (electron-builder) if the user wants a double-clickable app.
 - Git: check `git log` before assuming history; recent work may still be uncommitted.
 
